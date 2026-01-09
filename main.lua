@@ -1,20 +1,28 @@
--- SASHA_HUB V5.9 (SCANNER REMOVED - CORE TOOLS ONLY)
+-- SASHA_HUB V6.0 (ANTI-MUERTE & AUTO-REBIND)
 local player = game.Players.LocalPlayer
 local teleportService = game:GetService("TeleportService")
 local runService = game:GetService("RunService")
 local httpService = game:GetService("HttpService")
 
--- VARIABLES
-local character = player.Character or player.CharacterAdded:Wait()
-local root = character:WaitForChild("HumanoidRootPart")
-local hum = character:WaitForChild("Humanoid")
-
+-- Variables Globales
+local character, root, hum
 local savedPosition = nil
 local movingToPos = false
 local isInvisible = false 
 local antiRagdoll = false
 local lowGravity = false
 local spiderMode = false
+
+-- FUNCIÓN PARA ACTUALIZAR VARIABLES AL REAPARECER
+local function UpdateCharacter()
+    character = player.Character or player.CharacterAdded:Wait()
+    root = character:WaitForChild("HumanoidRootPart")
+    hum = character:WaitForChild("Humanoid")
+    movingToPos = false -- Detenemos el TP si estaba activo al morir
+end
+
+UpdateCharacter()
+player.CharacterAdded:Connect(UpdateCharacter)
 
 -- SERVER HOP REFORZADO
 local function ImprovedServerHop()
@@ -35,27 +43,31 @@ local function ImprovedServerHop()
     end
 end
 
--- INTERFAZ
-local ScreenGui = Instance.new("ScreenGui", player.PlayerGui)
-ScreenGui.Name = "SashaHub_V5_9"; ScreenGui.ResetOnSpawn = false
+-- INTERFAZ (ResetOnSpawn = false para que no se borre al morir)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SashaHub_Inmortal"
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false -- CRÍTICO: Esto hace que el panel no desaparezca
 
 local MainFrame = Instance.new("Frame", ScreenGui)
 MainFrame.Size = UDim2.new(0, 230, 0, 400)
 MainFrame.Position = UDim2.new(0.5, -115, 0.4, 0)
-MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 MainFrame.Draggable = true; MainFrame.Active = true
 Instance.new("UICorner", MainFrame)
 
 local TitleLabel = Instance.new("TextLabel", MainFrame)
-TitleLabel.Size = UDim2.new(0.9, 0, 0, 40); TitleLabel.Position = UDim2.new(0.05, 0, 0, 10)
-TitleLabel.BackgroundColor3 = Color3.fromRGB(25, 25, 25); TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-TitleLabel.Text = "SASHA HUB V5.9"; TitleLabel.Font = Enum.Font.Code; TitleLabel.TextSize = 14
+TitleLabel.Size = UDim2.new(1, 0, 0, 40)
+TitleLabel.BackgroundColor3 = Color3.fromRGB(30, 0, 0)
+TitleLabel.TextColor3 = Color3.new(1, 1, 1)
+TitleLabel.Text = "SASHA HUB V6.0 (FIXED)"; TitleLabel.Font = Enum.Font.SourceSansBold
 Instance.new("UICorner", TitleLabel)
 
 local Content = Instance.new("Frame", MainFrame)
-Content.Size = UDim2.new(1, 0, 1, -60); Content.Position = UDim2.new(0, 0, 0, 60)
+Content.Size = UDim2.new(1, 0, 1, -50); Content.Position = UDim2.new(0, 0, 0, 50)
 Content.BackgroundTransparency = 1
-Instance.new("UIListLayout", Content).HorizontalAlignment = Enum.HorizontalAlignment.Center; Instance.new("UIListLayout", Content).Padding = UDim.new(0, 4)
+local Layout = Instance.new("UIListLayout", Content)
+Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center; Layout.Padding = UDim.new(0, 5)
 
 local function createBtn(txt, color)
     local btn = Instance.new("TextButton", Content)
@@ -73,9 +85,9 @@ local InvisBtn = createBtn("3. INVISIBLE: OFF")
 local SpBtn = createBtn("4. SPIDER MODE: OFF")
 local GravBtn = createBtn("5. GRAVEDAD: OFF")
 local AntiBtn = createBtn("6. ANTI-RAGDOLL: OFF")
-local ResetBtn = createBtn("RESET", Color3.fromRGB(130, 0, 0))
+local ResetBtn = createBtn("RESET", Color3.fromRGB(150, 0, 0))
 
--- LOGICA
+-- LOGICA DE EVENTOS
 HopBtn.MouseButton1Click:Connect(ImprovedServerHop)
 SaveBtn.MouseButton1Click:Connect(function() savedPosition = root.CFrame end)
 TpBtn.MouseButton1Click:Connect(function() if savedPosition then movingToPos = not movingToPos end end)
@@ -85,22 +97,39 @@ GravBtn.MouseButton1Click:Connect(function() lowGravity = not lowGravity; GravBt
 AntiBtn.MouseButton1Click:Connect(function() antiRagdoll = not antiRagdoll; AntiBtn.Text = "6. ANTI-RAGDOLL: "..(antiRagdoll and "ON" or "OFF") end)
 ResetBtn.MouseButton1Click:Connect(function() hum.Health = 0 end)
 
+-- BUCLE INFINITO (Control de físicas)
 runService.Heartbeat:Connect(function()
     if not root or not hum then return end
+    
+    -- Spider Mode
     if spiderMode then
         local ray = Ray.new(root.Position, root.CFrame.LookVector * 2.5)
         if workspace:FindPartOnRay(ray, character) then root.Velocity = Vector3.new(root.Velocity.X, 35, root.Velocity.Z) end
     end
+    
+    -- Anti-Ragdoll (Mantiene al jugador siempre de pie)
     if antiRagdoll then
-        hum.PlatformStand = false; if hum:GetState() == Enum.HumanoidStateType.Ragdoll then hum:ChangeState(Enum.HumanoidStateType.GettingUp) end
+        hum.PlatformStand = false
+        if hum:GetState() == Enum.HumanoidStateType.Ragdoll then
+            hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
     end
+
+    -- Invisibilidad
     if isInvisible then
-        for _, v in pairs(character:GetDescendants()) do if (v:IsA("BasePart") or v:IsA("Decal")) and v.Transparency ~= 1 then v.Transparency = 1 end end
+        for _, v in pairs(character:GetDescendants()) do 
+            if (v:IsA("BasePart") or v:IsA("Decal")) and v.Transparency ~= 1 then v.Transparency = 1 end 
+        end
     end
+
+    -- Gravedad
     workspace.Gravity = lowGravity and 30 or 196.2
+
+    -- TP a Base Suave
     if movingToPos and savedPosition then
         root.CFrame = root.CFrame:Lerp(savedPosition, 0.1)
-        if (savedPosition.p - root.Position).Magnitude < 2 then movingToPos = false end
+        if (savedPosition.p - root.Position).Magnitude < 2 then 
+            movingToPos = false; root.CFrame = savedPosition 
+        end
     end
 end)
-
